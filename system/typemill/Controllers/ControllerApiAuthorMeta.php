@@ -11,6 +11,7 @@ use Typemill\Models\Multilang;
 use Typemill\Models\Meta;
 use Typemill\Static\Translations;
 use Typemill\Events\OnMetaDefinitionsLoaded;
+use Typemill\Events\OnPageMetaUpdated;
 
 class ControllerApiAuthorMeta extends Controller
 {
@@ -39,19 +40,6 @@ class ControllerApiAuthorMeta extends Controller
 
 		$metadata = $meta->getMetaData($item);
 
-		if(
-			!$metadata or 
-			!isset($metadata['meta']['owner']) OR 
-			!$metadata['meta']['owner'] OR 
-			!isset($metadata['meta']['pageid']) OR
-			!isset($metadata['meta']['modified']) OR
-			!$metadata['meta']['modified']
-#			$metadata['meta']['pageid']
-		)
-		{
-			$metadata = $meta->addMetaDefaults($metadata, $item, $this->settings['author'], $request->getAttribute('c_username'));
-		}
-		
 		# if user is not allowed to perform this action (e.g. not admin)
 		if(!$this->userroleIsAllowed($request->getAttribute('c_userrole'), 'content', 'read'))
 		{
@@ -64,6 +52,31 @@ class ControllerApiAuthorMeta extends Controller
 
 				return $response->withHeader('Content-Type', 'application/json')->withStatus(403);				
 			}
+		}
+
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($request->getAttribute('c_username'), $url))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
+		# fill missing meta defaults (owner, pageid, modified) only after the access checks
+		# passed, so ownership is always checked against the stored metadata
+		if(
+			!$metadata or 
+			!isset($metadata['meta']['owner']) OR 
+			!$metadata['meta']['owner'] OR 
+			!isset($metadata['meta']['pageid']) OR
+			!isset($metadata['meta']['modified']) OR
+			!$metadata['meta']['modified']
+#			$metadata['meta']['pageid']
+		)
+		{
+			$metadata = $meta->addMetaDefaults($metadata, $item, $this->settings['author'], $request->getAttribute('c_username'));
 		}
 
 		$home = $navigation->isHome($url);
@@ -177,6 +190,16 @@ class ControllerApiAuthorMeta extends Controller
 
 				return $response->withHeader('Content-Type', 'application/json')->withStatus(403);				
 			}
+		}
+
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($request->getAttribute('c_username'), $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
 		}
 
 		$home = $navigation->isHome($params['url']);
@@ -305,7 +328,23 @@ class ControllerApiAuthorMeta extends Controller
 				($this->hasChanged($params['data'], $metadata['meta'], 'allowedrole'))
 			)
 			{
-				$navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
+				# folder meta changes affect both the per-folder cache
+				# (which holds the folder's subtree) AND the base extended
+				# (which lists the folder as a top-level entry). clear both
+				# so the next request rebuilds consistently.
+				if($item->elementType == 'folder')
+				{
+					$navigation->clearNavigation([
+						$naviFileName,
+						$naviFileName . '-extended',
+						'draft-navi',
+						'draft-navi-extended',
+					]);
+				}
+				else
+				{
+					$navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
+				}
 				$updateDraftNavi = true;
 			}
 		}
@@ -366,8 +405,20 @@ class ControllerApiAuthorMeta extends Controller
 		{
 			$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 			$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
-			$item 				= $navigation->getItemWithKeyPath($draftNavigation, $item->keyPathArray);				
+			$item 				= $navigation->getItemWithKeyPath($draftNavigation, $item->keyPathArray);
 		}
+
+		# fire a meta-updated event so plugins (e.g. bettersearch) can invalidate caches
+		# when visibility flags (hide / noindex / allowedrole / alloweduser) change.
+		$this->c->get('dispatcher')->dispatch(
+			new OnPageMetaUpdated([
+				'item'     => $item,
+				'metadata' => $metadata,
+				'tab'      => $params['tab'],
+				'url'      => $params['url'] ?? null,
+			]),
+			'onPageMetaUpdated'
+		);
 
 		$response->getBody()->write(json_encode([
 			'navigation'	=> $draftNavigation,

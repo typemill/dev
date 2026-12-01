@@ -12,6 +12,12 @@ class Validation
 	# only used for recursive validation
 	public $errors = [];
 
+	# allowed "reference" values: internal path or absolute http(s) url without whitespace/control chars (blocks javascript:, data: etc.)
+	public const REFERENCE_PATTERN = '/^(?:\/[^\x00-\x20\x7F]*|https?:\/\/[^\x00-\x20\x7F]+)$/i';
+
+	# allowed "outlink" targets: absolute http(s) url without whitespace/control chars only
+	public const OUTLINK_PATTERN   = '/^https?:\/\/[^\x00-\x20\x7F]+$/i';
+
 	/**
 	* Constructor with custom validation rules 
 	*
@@ -275,6 +281,20 @@ class Validation
 
 			return true;
 		}, 'not a valid version format.');
+
+		# reference field: allow internal paths (/some/page) or absolute http(s) urls only, no whitespace/control chars
+		Validator::addRule('safeReference', function($field, $value, array $params, array $fields)
+		{
+			if(!is_string($value)){ return false; }
+			return preg_match(self::REFERENCE_PATTERN, trim($value)) === 1;
+		}, 'must be an internal path like /some/page or an absolute http(s) url');
+
+		# outlink target: allow absolute http(s) urls only, no whitespace/control chars
+		Validator::addRule('safeOutlink', function($field, $value, array $params, array $fields)
+		{
+			if(!is_string($value)){ return false; }
+			return preg_match(self::OUTLINK_PATTERN, trim($value)) === 1;
+		}, 'must be an absolute http(s) url');
 	}
 
 	# return valitron standard object
@@ -544,8 +564,16 @@ class Validation
 	{
 		$v = new Validator($params);
 
-		$v->rule('required', ['folder_id', 'item_name', 'type']);
+		$v->rule('required', ['item_name', 'type']);
+
+		# folder_id (keypath) is required only if no parent_url is given (api alternative)
+		if(empty($params['parent_url']))
+		{
+			$v->rule('required', 'folder_id');
+		}
+
 		$v->rule('regex', 'folder_id', '/^(root)|([0-9.]+)$/i');
+		$v->rule('regex', 'parent_url', '/^\/?[a-z0-9\-\/]*$/i');
 		$v->rule('navigation', 'item_name');
 		$v->rule('lengthBetween', 'item_name', 1, 60);
 		$v->rule('in', 'type', ['file', 'folder']);
@@ -580,6 +608,72 @@ class Validation
 		$v->rule('required', 'slug');
 		$v->rule('regex', 'slug', '/^[a-z0-9-]+$/i');
 		$v->rule('regex', 'project', '/^[a-z0-9-]+$/i');
+
+		if($v->validate())
+		{
+			return true;
+		}
+
+		return $v->errors();
+	}
+
+	public function multilangCreate(array $params)
+	{
+		$v = new Validator($params);
+		
+		$v->rule('required', ['pageid', 'lang', 'path']);
+		$v->rule('regex', 'pageid', '/^[a-z0-9]{8,32}$/i');
+		$v->rule('regex', 'lang', '/^[a-z0-9\-]+$/i');
+		$v->rule('regex', 'path', '/^\/[a-z0-9\-_\/]+$/i');
+
+		if($v->validate())
+		{
+			return true;
+		}
+
+		return $v->errors();
+	}
+
+	public function multilangDelete(array $params)
+	{
+		$v = new Validator($params);
+		
+		$v->rule('required', ['pageid', 'lang', 'url']);
+		$v->rule('regex', 'pageid', '/^[a-z0-9]{8,32}$/i');
+		$v->rule('regex', 'lang', '/^[a-z0-9\-]+$/i');
+		$v->rule('regex', 'url', '/^\/[a-z0-9\-_\/]+$/i');
+
+		if($v->validate())
+		{
+			return true;
+		}
+
+		return $v->errors();
+	}
+
+	public function multilangGet(array $params)
+	{
+		$v = new Validator($params);
+		
+		$v->rule('required', ['pageid', 'url']);
+		$v->rule('regex', 'pageid', '/^[a-z0-9]{8,32}$/i');
+		$v->rule('regex', 'url', '/^\/[a-z0-9\-_\/]+$/i');
+
+		if($v->validate())
+		{
+			return true;
+		}
+
+		return $v->errors();
+	}
+
+	public function autotransInput(array $params)
+	{
+		$v = new Validator($params);
+		
+		$v->rule('required', ['pageid', 'lang']);
+		$v->rule('regex', 'pageid', '/^[a-z0-9]{8,32}$/i');
+		$v->rule('regex', 'lang', '/^[a-z0-9\-]+$/i');
 
 		if($v->validate())
 		{
@@ -665,22 +759,28 @@ class Validation
 	{
 		$v = new Validator($params);
 
-		# special conditions for startpage
-		if(isset($params['item_id']) && $params['item_id'] == '')
+		$v->rule('required', 'url');
+
+		# item_id is not used anymore, validated only for backwards compatibility
+		if(isset($params['item_id']) && $params['item_id'] !== '')
 		{
-			$v->rule('required', ['url', 'title', 'body']);
-			$v->rule('markdownSecure', 'title');
-			$v->rule('markdownSecure', 'body');
+			$v->rule('regex', 'item_id', '/^[0-9.]+$/i');
+		}
+
+		# accept either a full markdown document or title and body
+		if(isset($params['markdown']))
+		{
+			$v->rule('required', 'markdown');
+			$v->rule('markdownSecure', 'markdown');
 		}
 		else
 		{
-			$v->rule('required', ['item_id', 'url', 'title', 'body']);
-			$v->rule('regex', 'item_id', '/^[0-9.]+$/i');
+			$v->rule('required', ['title', 'body']);
 			$v->rule('markdownSecure', 'title');
 			$v->rule('markdownSecure', 'body');
 		}
-
-		if($v->validate())
+		
+		if($v->validate()) 
 		{
 			return true;
 		} 
@@ -708,8 +808,33 @@ class Validation
 	public function metaInput(array $params)
 	{
 		$v = new Validator($params);
-		
+
 		$v->rule('required', ['url', 'tab', 'data']);
+
+		if($v->validate())
+		{
+			return true;
+		}
+
+		return $v->errors();
+	}
+
+	/**
+	* validation for the "reference" meta field when used as outlink (external redirect)
+	*
+	* Only absolute http(s) urls are accepted, so dangerous schemes like
+	* javascript: or data: can never end up in a Location header.
+	*
+	* @param array $params with the reference value, e.g. ['reference' => 'https://example.org']
+	* @return true or $v->errors with array of errors to use in json-response
+	*/
+
+	public function referenceLink(array $params)
+	{
+		$v = new Validator($params);
+
+		$v->rule('required', 'reference')->message('Reference is required for an outlink');
+		$v->rule('safeOutlink', 'reference');
 
 		if($v->validate())
 		{
@@ -847,6 +972,10 @@ class Validation
 		if(isset($fieldDefinitions['pattern']))
 		{
 			$v->rule('regex', $fieldName, '/^' . $fieldDefinitions['pattern'] . '$/');
+		}
+		if(isset($fieldDefinitions['safeurl']) && $fieldDefinitions['safeurl'])
+		{
+			$v->rule('safeReference', $fieldName);
 		}
 
 		switch($fieldDefinitions['type'])

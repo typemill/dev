@@ -9,6 +9,7 @@ use Typemill\Models\Extension;
 use Typemill\Models\Media;
 use Typemill\Models\User;
 use Typemill\Models\Settings;
+use Typemill\Models\Multilang;
 use Typemill\Static\Translations;
 
 class ControllerApiSystemSettings extends Controller
@@ -46,6 +47,18 @@ class ControllerApiSystemSettings extends Controller
 			{
 				$validator->errors['baseprojectlabel'] = Translations::translate('Base Project Label is required for multi-project websites.');
 			}
+		}
+
+		# password recovery requires a configured base url, so reset links cannot be manipulated via the host header
+		if(isset($validatedOutput['recoverpw']) && $validatedOutput['recoverpw'] && empty($validatedOutput['fqdn']))
+		{
+			$validator->errors['fqdn'] = Translations::translate('Password recovery needs a base URL for secure links. Please add the FQDN in the developer tab first.');
+		}
+
+		# the fqdn must include the scheme, otherwise links built from it are broken
+		if(isset($validatedOutput['fqdn']) && $validatedOutput['fqdn'] != '' && !preg_match('#^https?://#i', $validatedOutput['fqdn']))
+		{
+			$validator->errors['fqdn'] = Translations::translate('The FQDN must start with http:// or https://');
 		}
 
 		if(!empty($validator->errors))
@@ -93,9 +106,29 @@ class ControllerApiSystemSettings extends Controller
 
 		$updatedSettings 	= $settingsModel->updateSettings($validatedOutput);
 
-		$response->getBody()->write(json_encode([
+		# if the project or language settings changed, then the multilang index is outdated
+		$projectkeys = ['projects', 'baseprojectid', 'baseprojectlabel', 'projectinstances'];
+		foreach($projectkeys as $projectkey)
+		{
+			if(isset($validatedOutput[$projectkey]) && isset($this->settings[$projectkey]) && $validatedOutput[$projectkey] != $this->settings[$projectkey])
+			{
+				$multilang = new Multilang();
+				$multilang->deleteMultilangIndex();
+				break;
+			}
+		}
+
+		$responseData = [
 			'message' => Translations::translate('settings have been saved'),
-		]));
+		];
+
+		# Security hint: proxy detection without trusted proxies trusts all proxies
+		if(isset($validatedOutput['proxy']) && $validatedOutput['proxy'] && empty($validatedOutput['trustedproxies']))
+		{
+			$responseData['warning'] = Translations::translate('Proxy detection is active but no trusted proxies are configured. All proxies are trusted, which can be a security risk. Add trusted proxy IP addresses for stronger protection.');
+		}
+
+		$response->getBody()->write(json_encode($responseData));
 
 		return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 	}

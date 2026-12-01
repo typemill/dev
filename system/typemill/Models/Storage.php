@@ -3,6 +3,7 @@
 namespace Typemill\Models;
 
 use Typemill\Static\Helpers;
+use Typemill\Static\Slug;
 use Typemill\Static\Translations;
 
 class Storage
@@ -579,7 +580,7 @@ class Storage
 		$filetypes			= array('md', 'txt', 'yaml');
 		
 		# set new order as string
-		$newOrder			= ($index < 10) ? '0' . $index : $index;
+		$newOrder			= Slug::getOrderPrefix($index);
 
 		$newPath 			= $this->contentFolder . $folderPath . DIRECTORY_SEPARATOR . $newOrder . '-' . $item->slug;
 
@@ -969,8 +970,15 @@ class Storage
 
 	public function deleteImage($name)
 	{
-		# validate name 
+		# validate name
 		$name = basename($name);
+
+		if($this->isReservedMediaName($name))
+		{
+			$this->error = Translations::translate('You do not have enough rights.');
+
+			return false;
+		}
 
 		if(!file_exists($this->liveFolder . $name) OR !unlink($this->liveFolder . $name))
 		{
@@ -984,6 +992,7 @@ class Storage
 
 		# delete custom images (resized and grayscaled) array_map('unlink', glob("some/dir/*.txt"));
 		$pathinfo = pathinfo($name);
+		$pathinfo['extension'] = $pathinfo['extension'] ?? '';
 
 		foreach(glob($this->originalFolder . $pathinfo['filename'] . '\.*') as $image)
 		{
@@ -1100,10 +1109,26 @@ class Storage
 		# validate name 
 		$name = basename($name);
 
-		if(file_exists($this->fileFolder . $name) && unlink($this->fileFolder . $name))
+		if($this->isReservedMediaName($name))
+		{
+			$this->error = Translations::translate('You do not have enough rights.');
+
+			return false;
+		}
+
+		if(!file_exists($this->fileFolder . $name))
+		{
+			$this->error = Translations::translate('File not found.');
+
+			return false;
+		}
+
+		if(unlink($this->fileFolder . $name))
 		{
 			return true;
 		}
+
+		$this->error = Translations::translate('We could not delete the file.');
 
 		return false;
 	}
@@ -1114,13 +1139,40 @@ class Storage
 
 		$name = basename($name);
 
-		if($name != '' && !in_array($name, array(".","..")))
+		if($name != '' && !in_array($name, array(".","..")) && !$this->isReservedMediaName($name) && strpbrk($name, '*?[]{}') === false)
 		{
 			foreach(glob($this->fileFolder . $name) as $file)
 			{
 				unlink($file);
 			}
 		}
+	}
+
+	/**
+	 * Checks if a media filename is reserved and must never be deleted
+	 * through the media file api: dotfiles, the file-restriction registry
+	 * (filerestrictions.yaml) and yaml configuration files.
+	 *
+	 * @param string $name The filename to check.
+	 * @return bool True if the name is reserved and must not be deleted.
+	 */
+	public function isReservedMediaName($name)
+	{
+		$extension = pathinfo($name, PATHINFO_EXTENSION);
+
+		if(
+			$name === ''
+			|| $name === '.'
+			|| $name === '..'
+			|| str_starts_with($name, '.')
+			|| strtolower($name) === 'filerestrictions.yaml'
+			|| in_array(strtolower((string)$extension), array('yaml', 'yml'), true)
+		)
+		{
+			return true;
+		}
+
+		return false;
 	}
 
 	##################
@@ -1199,12 +1251,7 @@ class Storage
 			# create old filename without filetype
 			$oldFile 	= $this->contentFolder . $page->pathWithoutType;
 
-			$order 		= $index;
-
-			if($index < 10)
-			{
-				$order = '0' . $index;
-			}
+			$order 		= Slug::getOrderPrefix($index);
 
 			# create new file-name without filetype
 			$newFile 	= $this->contentFolder . $folder->path . DIRECTORY_SEPARATOR . $order . '-' . $page->slug;

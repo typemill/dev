@@ -49,6 +49,7 @@ ALWAYS_SHOW: 'Immer anzeigen'
 AND_YOU_CANNOT: ' und du kannst nicht '
 AND_YOU_MIGHT_FIND_THE_FOLLOWING_TIPS_HELPFUL: 'Und die folgenden Hinweise sind vielleicht hilfreich'
 API_ACCESS: API-Zugang
+API_ACCESS_IS_NOT_ACTIVATED_FOR_THIS_USER_ADMIN_SETTING_IN_THE_USER_PROFILE: 'Der API-Zugang ist für diesen Nutzer nicht aktiviert (Admin-Einstellung im Nutzerprofil).'
 ARTICLE_DATE: Artikel-Datum
 AUDIO: Audio
 AUTHOR: Autor
@@ -100,8 +101,11 @@ CONFIGURE: Konfigurieren
 CONFIRM: Bestätige
 CONTENT_BREAK: Inhalts-Trennung
 CONVERT_TO_WEBP: 'Zu WEBP konvertieren'
+COPIED: Kopiert
+COPY: Kopieren
 COPYRIGHT: Copyright
 COPY_THE_CONTENT_OF_THE_REFERENCED_INTERNAL_PAGE: 'Kopiere den Inhalt der referenzierten internen Seite'
+COPY_YOUR_BASIC_AUTH_HEADER_STRING: 'Kopiere den Basic Auth Header String, zum Beispiel für die MCP-Verbindung in Claude. Funktioniert nur mit aktiviertem API-Zugang. Behandle den String wie dein Passwort und teile ihn nicht!'
 COULD_NOT_CREATE_FOLDER: 'Ordner konnte nicht erstellt werden'
 COULD_NOT_CREATE_IMAGE_FROM_STRING_FILE_CORRUPTED_UNSUPPORTED_EXTENSION_OR_GD_LIBRARY_NOT_CONFIGURED_FOR_EXTENSION: 'Bild konnte nicht aus dem String erstellt werden, Datei beschädigt, nicht unterstützte Erweiterung oder GD-Bibliothek nicht für die Erweiterung konfiguriert'
 COULD_NOT_DECODE_IMAGE_OR_FILE_PROBABLY_NOT_A_BASE64_ENCODING: 'Datei oder Bild konnte nicht dekodiert werden, Base64-Kodierung erforderlich'
@@ -200,6 +204,8 @@ FILE_NOT_FOUND: 'Datei nicht gefunden'
 FILE_UPLOAD: 'Datei hochladen'
 FILE_PATH_READ_ONLY: 'Dateipfad nur lesen'
 FILE_SAVED_SUCCESSFULLY: 'Datei erfolgreich gespeichert'
+FILL_OR_GENERATE_A_NEW_PASSWORD_FIRST: 'Gib ein neues Passwort ein oder generiere eines.'
+FILL_THE_USERNAME_FIRST: 'Gib zuerst den Nutzernamen ein.'
 FIRST_NAME: Vorname
 FOLDER: Ordner
 FOLDER_ACCESS: Ordnerzugriff
@@ -531,7 +537,7 @@ WEBSITE_OWNER: 'Website-Besitzer'
 WEBSITE_RESTRICTION: 'Website-Einschränkung'
 WEBSITE_TITLE: 'Website-Titel'
 WELCOME_BACK: 'Willkommen zurück.'
-WELCOME_TO_TYPEMILL: 'Willkommen bei TypeMill.'
+WELCOME_TO_TYPEMILL: 'Willkommen bei Typemill.'
 WE_CANNOT_CREATE_A_FOLDER_ONLY_FILES: 'Wir können nur Dateien erstellen, keine Ordner.'
 WE_COULD_NOT_CREATE_A_SANITIZED_VERSION_OF_THE_SVG_IT_PROBABLY_HAS_INVALID_CONTENT: 'Wir konnten keine bereinigte Version des SVG erstellen, es hat wahrscheinlich ungültige Inhalte.'
 WE_COULD_NOT_CREATE_THE_BASE_LANGUAGE_FOLDER: 'Wir konnten den Basis-Sprachordner nicht erstellen.'
@@ -572,7 +578,7 @@ WE_FOUND_THE_FOLDER_BUT_COULD_NOT_DELETE: 'Wir haben den Ordner gefunden, konnte
 WE_FOUND_THE_FOLDER_BUT_COULD_NOT_DELETE_IT: 'Wir haben den Ordner gefunden, konnten ihn aber nicht löschen.'
 WE_GOT_AN_ERROR_FROM_FILE_GET_CONTENTS: 'Wir haben einen Fehler beim Abrufen des Dateiinhalts erhalten.'
 WE_GOT_AN_ERROR_WHILE_PUBLISHING_THE_FILE: 'Wir haben einen Fehler beim Veröffentlichen der Datei erhalten.'
-WE_HOPE_YOU_LIKE_TYPEMILL_BECAUSE_WE_CODED_IT_JUST_FOR_YOU: 'Wir hoffen, dass dir TypeMill gefällt, denn wir haben es nur für dich programmiert.'
+WE_HOPE_YOU_LIKE_TYPEMILL_BECAUSE_WE_CODED_IT_JUST_FOR_YOU: 'Wir hoffen, dass dir Typemill gefällt, denn wir haben es nur für dich programmiert.'
 WE_WILL_CHECK_IT_AGAIN_IN_24_HOURS: 'Wir werden es in 24 Stunden erneut überprüfen.'
 WIDTH: 'Breite'
 WIDTH_HEIGHT: 'Breite und Höhe'
@@ -586,7 +592,7 @@ YOUR_BROWSER_CAN_REMEMBER_ALL_OF_YOUR_PASSWORDS: 'Dein Browser kann sich an alle
 YOUR_EMAIL: 'Deine E-Mail'
 YOUR_LICENSE_KEY: 'Dein Lizenzschlüssel'
 YOUR_REGISTRATION_IS_NOT_CONFIRMED_YET_PLEASE_CHECK_YOUR_E_MAILS_AND_USE_THE_CONFIRMATION_LINK: 'Deine Registrierung ist noch nicht bestätigt. Bitte überprüfe deine E-Mails und benutze den Bestätigungslink.'
-YOUR_TYPEMILL_VERIFICATION_CODE: 'Dein TypeMill-Verifizierungscode'
+YOUR_TYPEMILL_VERIFICATION_CODE: 'Dein Typemill-Verifizierungscode'
 YOUTUBE_DEPRECATED: 'YouTube ist veraltet.'
 YOU_ARE_NOT_ALLOWED_TO_DELETE_ANOTHER_USER: 'Du bist nicht berechtigt, einen anderen Nutzer zu löschen.'
 YOU_ARE_NOT_ALLOWED_TO_UPDATE_ANOTHER_USER: 'Du bist nicht berechtigt, einen anderen Nutzer zu aktualisieren.'

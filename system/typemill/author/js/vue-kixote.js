@@ -79,7 +79,7 @@ const kixoteCommands = [
 	},
 	{
 		name: 'clear multilang',
-		description: 'Clear the multilanguage index. It will be recreated after next ',
+		description: 'Clear the multilanguage index. It will be recreated automatically with the next pageview.',
 		method: function()
 				{
 					var self = this;
@@ -1407,10 +1407,12 @@ kixote.component('tab-generate', {
 			var self = this;
 			eventBus.$emit('switchLoading');
 
+			var modelOverride = localStorage.getItem('kixote_model_override') || '';
 			tmaxios.post('/api/v1/prompt',{
 				'prompt': this.prompt,
 				'article': this.versions[this.activeversion],
-				'example': this.examplecontent
+				'example': this.examplecontent,
+				'model': modelOverride
 			})
 			.then(function (response)
 			{
@@ -1693,10 +1695,12 @@ kixote.component('tab-help', {
 	},
 	template: `<section class="dark:bg-stone-700 smooth-scroll dark:text-stone-200 bg-stone-200">
 					<div v-if="!aiservice || !useragreement" class="p-5">
-						<h1 class="mb-d3">Ask the Docs</h1>
-						<div class="py-2">
-							<p class="text-xs">This assistant uses the content of the <a class="text-teal-600" href="https://docs.typemill.net">Typemill documentation</a> to generate AI-powered answers with your configured AI service.</p>
-							<p class="text-xs pt-2">The AI-assisted help is available once you activate an AI service and accept the usage terms.</p>
+						<div class="dark:bg-stone-700 dark:text-stone-200 bg-stone-200 w-full p-5 dark:text-white">
+							<h1 class="text-xl font-bold mb-4">Ask the Docs</h1>
+							<div>
+								<p class="py-2">This assistant uses the content of the <a class="text-teal-600" href="https://docs.typemill.net">Typemill documentation</a> to generate AI-powered answers with your configured AI service.</p>
+								<p class="py-2">The AI-assisted help is available once you activate an AI service and accept the usage terms.</p>
+							</div>
 						</div>
 					</div>
 					<div v-else>
@@ -1803,6 +1807,7 @@ kixote.component('tab-help', {
 			tmaxios.post('/api/v1/kixote/help', {
 				question: question,
 				history: history,
+				model: localStorage.getItem('kixote_model_override') || ''
 			})
 			.then(function (response)
 			{
@@ -2027,6 +2032,9 @@ kixote.component('tab-info', {
 								<p class="font-semibold mb-2">Available models</p>
 								<p class="text-sm text-stone-500 mb-3">
 									Select a model to use for this session. Your choice is saved in the browser and used instead of the configured model until you change it.
+								</p>
+								<p class="text-sm text-rose-500 mb-3">
+									Some AI providers like OpenCode route different models through different API formats. If a selected model does not work, you may need to select a different AI adapter in the system settings.
 								</p>
 								<div v-if="modelsLoading" class="text-sm text-stone-500">Loading models ...</div>
 								<div v-else-if="modelsError" class="text-sm text-rose-500">{{ modelsError }}</div>

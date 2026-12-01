@@ -77,6 +77,16 @@ class ControllerApiAuthorArticle extends Controller
 			}
 		}
 
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 	    # publish content
 		$content 			= new Content($urlinfo['baseurl'], $this->settings, $this->c->get('dispatcher'));
 		$draftMarkdown  	= $content->getDraftMarkdown($item);
@@ -91,7 +101,7 @@ class ControllerApiAuthorArticle extends Controller
 		}
 
 		$naviFileName 		= $navigation->getNaviFileNameForPath($item->path);
-	    $navigation->clearNavigation([$naviFileName]);
+	    $navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
 
 		$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 		$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
@@ -192,13 +202,23 @@ class ControllerApiAuthorArticle extends Controller
 			}
 		}
 
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 	    # publish content
 		$content 			= new Content($urlinfo['baseurl'], $this->settings, $this->c->get('dispatcher'));
 		$draftMarkdown  	= $content->getDraftMarkdown($item);
 		$content->unpublishMarkdown($item, $draftMarkdown);
 
 		$naviFileName 		= $navigation->getNaviFileNameForPath($item->path);
-	    $navigation->clearNavigation([$naviFileName]);
+	    $navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
 
 		$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 		$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
@@ -252,7 +272,7 @@ class ControllerApiAuthorArticle extends Controller
 
 	public function updateDraft(Request $request, Response $response, $args)
 	{
-		$params 			= $request->getParsedBody();
+		$params 			= $request->getParsedBody() ?? [];
 		$userrole 			= $request->getAttribute('c_userrole');
 		$username 			= $request->getAttribute('c_username');
 		$validate			= new Validation();
@@ -302,15 +322,35 @@ class ControllerApiAuthorArticle extends Controller
 			}
 		}
 
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 	    # save draft content
 		$content 			= new Content($urlinfo['baseurl'], $this->settings, $this->c->get('dispatcher'));
 		$oldMarkdown  		= $content->getDraftMarkdown($item);
-		$markdown 			= $params['title'] . PHP_EOL . PHP_EOL . $params['body'];
+
+		# use the full markdown document if given, otherwise combine title and body
+		if(isset($params['markdown']))
+		{
+			$markdown 		= $params['markdown'];
+		}
+		else
+		{
+			$markdown 		= $params['title'] . PHP_EOL . PHP_EOL . $params['body'];
+		}
+
 		$markdownArray 		= $content->markdownTextToArray($markdown);
 		$content->saveDraftMarkdown($item, $markdownArray);
 
 		$naviFileName 		= $navigation->getNaviFileNameForPath($item->path);
-	    $navigation->clearNavigation([$naviFileName]);
+	    $navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
 		$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 		$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
 		$item 				= $navigation->getItemWithKeyPath($draftNavigation, $item->keyPathArray);
@@ -348,7 +388,7 @@ class ControllerApiAuthorArticle extends Controller
 
 	public function publishDraft(Request $request, Response $response, $args)
 	{
-		$params 			= $request->getParsedBody();
+		$params 			= $request->getParsedBody() ?? [];
 		$userrole 			= $request->getAttribute('c_userrole');
 		$username 			= $request->getAttribute('c_username');
 		$validate			= new Validation();
@@ -398,14 +438,34 @@ class ControllerApiAuthorArticle extends Controller
 			}
 		}
 
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 	    # save draft content
 		$content 			= new Content($urlinfo['baseurl'], $this->settings, $this->c->get('dispatcher'));
-		$markdown 			= $params['title'] . PHP_EOL . PHP_EOL . $params['body'];
+
+		# use the full markdown document if given, otherwise combine title and body
+		if(isset($params['markdown']))
+		{
+			$markdown 		= $params['markdown'];
+		}
+		else
+		{
+			$markdown 		= $params['title'] . PHP_EOL . PHP_EOL . $params['body'];
+		}
+
 		$markdownArray 		= $content->markdownTextToArray($markdown);
 		$content->publishMarkdown($item, $markdownArray);
 
 		$naviFileName 		= $navigation->getNaviFileNameForPath($item->path);
-	    $navigation->clearNavigation([$naviFileName]);
+	    $navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
 
 		$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 		$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
@@ -506,12 +566,22 @@ class ControllerApiAuthorArticle extends Controller
 			}
 		}
 
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 	    # publish content
 		$content 			= new Content($urlinfo['baseurl'], $this->settings, $this->c->get('dispatcher'));
 		$content->deleteDraft($item);
 
 		$naviFileName 		= $navigation->getNaviFileNameForPath($item->path);
-	    $navigation->clearNavigation([$naviFileName]);
+	    $navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
 
 		$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 		$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
@@ -574,12 +644,31 @@ class ControllerApiAuthorArticle extends Controller
 		# get navigation
 		$navigation 		= new Navigation();
 
+		# url is used to detect the project context, fall back to parent_url
+		$params['url'] 		= $params['url'] ?? $params['parent_url'] ?? '/';
+
 		# configure multilang and multiproject
 		$navigation->setProject($this->settings, $params['url'], $this->c->get('dispatcher'));
 
 	    $draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $langattr) ?: [];
 
-	    if($params['folder_id'] == 'root')
+	    # api alternative: resolve the parent folder by url instead of keypath
+	    if(isset($params['parent_url']) && trim($params['parent_url'], '/') !== '')
+	    {
+			$folder				= $navigation->getItemForUrl($params['parent_url'], $urlinfo, $langattr);
+
+			if(!$folder || $folder->elementType != 'folder')
+			{
+				$response->getBody()->write(json_encode([
+					'message' 	=> Translations::translate('We could not find the parent folder. Please refresh and try again.')
+				]));
+
+				return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+			}
+
+			$folderContent		= $folder->folderContent ?? [];
+	    }
+	    elseif(($params['folder_id'] ?? 'root') == 'root')
 	    {
    			if($params['item_name'] == 'tm')
    			{
@@ -611,6 +700,17 @@ class ControllerApiAuthorArticle extends Controller
 
 			$folderContent		= $folder->folderContent;
 	    }
+
+		# check if the user is restricted to certain folders (folderaccess) and if the target folder is within that scope
+		$destinationUrl 	= isset($folder) ? $folder->urlRelWoF : '/';
+		if(!$this->urlIsWithinDestinationScope($username, $destinationUrl))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
 
 		$slug 			= Slug::createSlug($params['item_name'], $langattr);
 
@@ -652,7 +752,7 @@ class ControllerApiAuthorArticle extends Controller
 		}
 
 		# add prefix number to the name
-		$namePath 	= $index > 9 ? $index . '-' . $slug : '0' . $index . '-' . $slug;
+		$namePath 	= Slug::getOrderPrefix($index) . '-' . $slug;
 
 		# create default content
 		$markdown 	= '# ' . $params['item_name'] . '/n/n' . 'Content';
@@ -703,6 +803,10 @@ class ControllerApiAuthorArticle extends Controller
 	    $navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
 		$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 
+		# get the created item from the refreshed navigation, so api consumers know the new url and keypath
+		$itemKeyPath 		= isset($folder) ? array_merge($folder->keyPathArray, [$index]) : [$index];
+		$newitem 			= $navigation->getItemWithKeyPath($draftNavigation, $itemKeyPath);
+
 		# If only certain folders are allowed for users, filter the navigation accordingly
 	    $userModel = new User();
 	    $user = $userModel->setUser($username);
@@ -723,6 +827,7 @@ class ControllerApiAuthorArticle extends Controller
 
 		$response->getBody()->write(json_encode([
 			'navigation'	=> $draftNavigation,
+			'item'			=> $newitem,
 			'message'		=> '',
 			'url' 			=> false
 		]));
@@ -782,6 +887,17 @@ class ControllerApiAuthorArticle extends Controller
 
 			$folderContent		= $folder->folderContent;
 	    }
+
+		# check if the user is restricted to certain folders (folderaccess) and if the target folder is within that scope
+		$destinationUrl 	= isset($folder) ? $folder->urlRelWoF : '/';
+		if(!$this->urlIsWithinDestinationScope($username, $destinationUrl))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
 
 		$slug 			= Slug::createSlug($params['item_name'], $langattr);
 
@@ -928,6 +1044,16 @@ class ControllerApiAuthorArticle extends Controller
 
 				return $response->withHeader('Content-Type', 'application/json')->withStatus(403);				
 			}
+		}
+
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
 		}
 
 		# check if name exists
@@ -1088,6 +1214,20 @@ class ControllerApiAuthorArticle extends Controller
 			$folderContent		= $newFolder->folderContent;
 		}
 
+		# check if the user is restricted to certain folders (folderaccess) and if the source page and the target folder are within that scope
+		$destinationUrl 	= ($params['parent_id_to'] == '') ? '/' : $newFolder->urlRelWoF;
+		if(
+			!$this->urlIsWithinFolderScope($username, $item->urlRelWoF) OR
+			!$this->urlIsWithinDestinationScope($username, $destinationUrl)
+		)
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 		# if the item has been moved within the same folder
 		if($params['parent_id_from'] == $params['parent_id_to'])
 		{
@@ -1195,7 +1335,7 @@ class ControllerApiAuthorArticle extends Controller
 
 	public function deleteArticle(Request $request, Response $response, $args)
 	{
-		$params 			= $request->getParsedBody();
+		$params 			= $request->getParsedBody() ?? [];
 		$userrole 			= $request->getAttribute('c_userrole');
 		$username 			= $request->getAttribute('c_username');
 		$validate			= new Validation();
@@ -1243,6 +1383,16 @@ class ControllerApiAuthorArticle extends Controller
 
 				return $response->withHeader('Content-Type', 'application/json')->withStatus(403);				
 			}
+		}
+
+		# check if the page is within the folders the user is restricted to (folderaccess)
+		if(!$this->urlIsWithinFolderScope($username, $params['url']))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
 		}
 
 		$content = new Content($urlinfo['baseurl'], $this->settings, $this->c->get('dispatcher'));

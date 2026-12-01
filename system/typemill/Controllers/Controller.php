@@ -4,6 +4,8 @@ namespace Typemill\Controllers;
 
 use DI\Container;
 use Slim\Routing\RouteContext;
+use Typemill\Models\User;
+use Typemill\Models\Navigation;
 use Typemill\Models\StorageWrapper;
 use Typemill\Events\OnTwigLoaded;
 
@@ -44,7 +46,7 @@ abstract class Controller
 		{
 			return false;
 		}
-		if(!isset($input[$field]) && !isset($input[$field]))
+		if(!isset($input[$field]) && !isset($stored[$field]))
 		{
 			return false;
 		}
@@ -213,6 +215,56 @@ abstract class Controller
 		return false;
 	}
 
+	# returns the folderaccess restriction of a user (comma separated folder list) or false if the user is unrestricted
+	protected function getFolderAccess($username)
+	{
+		# public plugin api routes can reach controllers without an authenticated user (task 11)
+		if(!$username OR !is_string($username))
+		{
+			return false;
+		}
+
+		$userModel 		= new User();
+		$user 			= $userModel->setUser($username);
+
+		if($user && $user->getValue('folderaccess'))
+		{
+			return $user->getValue('folderaccess');
+		}
+
+		return false;
+	}
+
+	# folderaccess scope gate for existing pages: the home page is always allowed, same as in the web editor
+	protected function urlIsWithinFolderScope($username, $url)
+	{
+		$folderaccess 	= $this->getFolderAccess($username);
+
+		if(!$folderaccess)
+		{
+			return true;
+		}
+
+		$navigation 	= new Navigation();
+
+		return $navigation->checkFolderAccess($url, $folderaccess);
+	}
+
+	# folderaccess scope gate for create and move destinations: the root folder is never allowed for restricted users
+	protected function urlIsWithinDestinationScope($username, $destinationUrl)
+	{
+		$folderaccess 	= $this->getFolderAccess($username);
+
+		if(!$folderaccess)
+		{
+			return true;
+		}
+
+		$navigation 	= new Navigation();
+
+		return $navigation->checkFolderAccessForDestination($destinationUrl, $folderaccess);
+	}
+
 	# used for public api endpoints (apiGlobals)
 	protected function contentIsAllowed($username, $userrole, $pagemeta)
 	{
@@ -242,6 +294,79 @@ abstract class Controller
 		}
 
 		return true;
+	}
+
+	# used for public api endpoints (apiGlobals)
+	# decides whether a public api consumer may access a single page/item, including the folderaccess scope.
+	# returns an array with 'allowed' (bool) and 'reason' ('content_read', 'owner', 'content_allowed', 'unpublished', 'restricted')
+	protected function publicApiIsAllowed($username, $userrole, $item, $pagemeta)
+	{
+		# folderaccess: a user restricted to certain folders may only read pages within that scope, like in the web editor (task 11)
+		if(!$this->urlIsWithinFolderScope($username, $item->urlRelWoF ?? '/'))
+		{
+			return ['allowed' => false, 'reason' => 'restricted'];
+		}
+
+		if($this->userroleIsAllowed($userrole, 'content', 'read'))
+		{
+			return ['allowed' => true, 'reason' => 'content_read'];
+		}
+
+		if(isset($item->status) && $item->status == 'unpublished')
+		{
+			if(
+				$this->userroleIsAllowed($userrole, 'mycontent', 'read') &&
+				$this->userIsAllowed($username, $pagemeta)
+			)
+			{
+				return ['allowed' => true, 'reason' => 'owner'];
+			}
+
+			return ['allowed' => false, 'reason' => 'unpublished'];
+		}
+
+		# if restricted pages are hidden from the live navigation, a page inside a
+		# restricted folder must also be blocked here: check the item and all
+		# ancestor folders for their own restriction flags (no inheritance, each
+		# restriction along the path must be satisfied).
+		if(
+			isset($this->settings['pageaccess']) && $this->settings['pageaccess']
+			&& isset($this->settings['hiderestrictedpageslive']) && $this->settings['hiderestrictedpageslive']
+			&& isset($item->keyPathArray)
+		)
+		{
+			$navigation 		= new Navigation();
+			$navigation->setProject($this->settings, $item->urlRelWoF ?? '/', false);
+
+			$draftNavigation 	= $navigation->getFullDraftNavigation($this->c->get('urlinfo'), $this->settings['langattr']);
+
+			if($draftNavigation)
+			{
+				# the breadcrumb contains all ancestors and the item itself
+				$breadcrumb 	= $navigation->getBreadcrumb($draftNavigation, $item->keyPathArray);
+				$contextItems 	= $breadcrumb ? $breadcrumb : [$item];
+
+				foreach($contextItems as $contextItem)
+				{
+					$contextMeta = ['meta' => [
+						'allowedrole' 	=> $contextItem->allowedrole ?? null,
+						'alloweduser' 	=> $contextItem->alloweduser ?? null,
+					]];
+
+					if(!$this->contentIsAllowed($username, $userrole, $contextMeta))
+					{
+						return ['allowed' => false, 'reason' => 'restricted'];
+					}
+				}
+			}
+		}
+
+		if($this->contentIsAllowed($username, $userrole, $pagemeta))
+		{
+			return ['allowed' => true, 'reason' => 'content_allowed'];
+		}
+
+		return ['allowed' => false, 'reason' => 'restricted'];
 	}
 
 

@@ -33,6 +33,12 @@ class Settings
 				$settings['images'] = $images;
 			}
 		}
+
+		# Enable proxy detection for Docker deployments behind reverse proxies
+		if(getenv('TYPEMILL_PROXY_DETECTION') === 'true')
+		{
+			$settings['proxy'] = true;
+		}
 ####
 		$settings['rootPath'] = getcwd();
 ####
@@ -72,10 +78,10 @@ class Settings
 #		$settings['themePath'] = $settings['rootPath'] . $settings['themeFolder'] . DIRECTORY_SEPARATOR . $settings['theme'];
 
 		# if there are no theme settings yet (e.g. no setup yet) use default theme settings
-		if(!isset($settings['themes']))
+		if(!isset($settings['themes'][$settings['theme']]))
 		{
-			$themeSettings = $this->getObjectSettings('themes', $settings['theme']);
-			$settings['themes'][$settings['theme']] = isset($themeSettings['settings']) ? $themeSettings['settings'] : false;
+			$themeSettings = $this->getObjectSettings('themesFolder', $settings['theme']);
+			$settings['themes'][$settings['theme']] = isset($themeSettings['settings']) ? $themeSettings['settings'] : [];
 		}
 
 		return $settings;

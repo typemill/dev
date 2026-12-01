@@ -10,6 +10,7 @@ use Typemill\Models\Content;
 use Typemill\Models\Meta;
 use Typemill\Models\Multilang;
 use Typemill\Models\User;
+use Typemill\Models\Validation;
 use Typemill\Models\StorageWrapper;
 use Typemill\Events\OnPagetreeLoaded;
 use Typemill\Events\OnBreadcrumbLoaded;
@@ -87,9 +88,11 @@ class ControllerWebFrontend extends Controller
 		{
 			$item 				= $navigation->getHomepageItem($urlinfo['baseurl']);
 			$item->active 		= true;
+
+			# home is only true for the base homepage, project homepages are handled by the themes
 			if($url == '/')
 			{
-				$home 				= true;
+				$home 			= true;
 			}
 		}
 		else
@@ -121,6 +124,33 @@ class ControllerWebFrontend extends Controller
 			foreach($breadcrumb as $page)
 			{
 				if($page->status == 'unpublished')
+				{
+				    return $this->c->get('view')->render($response->withStatus(404), '404.twig', $pagedata);
+				}
+			}
+		}
+
+		# CHECK IF PAGE OR ANY ANCESTOR FOLDER IS RESTRICTED
+		# only when restricted pages are hidden from the live navigation: in that
+		# mode restricted content must look non-existent, so direct visits get a 404.
+		if(
+			isset($this->settings['pageaccess']) 
+			&& $this->settings['pageaccess']
+			&& isset($this->settings['hiderestrictedpageslive'])
+			&& $this->settings['hiderestrictedpageslive']
+		)
+		{
+			# the breadcrumb contains all ancestors and the item itself
+			$contextItems = $breadcrumb ? $breadcrumb : [$item];
+
+			foreach($contextItems as $contextItem)
+			{
+				$contextMeta = [
+					'allowedrole' 	=> $contextItem->allowedrole ?? null,
+					'alloweduser' 	=> $contextItem->alloweduser ?? null,
+				];
+
+				if($this->checkRestrictions($contextMeta, $username, $userrole))
 				{
 				    return $this->c->get('view')->render($response->withStatus(404), '404.twig', $pagedata);
 				}
@@ -225,7 +255,15 @@ class ControllerWebFrontend extends Controller
 					return $response->withHeader('Location', $referenceurl)->withStatus(302);
 					break;
 				case 'outlink':
-					return $response->withHeader('Location', $metadata['meta']['reference'])->withStatus(301);
+					$outlink = isset($metadata['meta']['reference']) && is_string($metadata['meta']['reference']) ? trim($metadata['meta']['reference']) : '';
+
+					# only redirect to absolute http(s) urls, block dangerous schemes like javascript: or data:
+					if((new Validation())->referenceLink(['reference' => $outlink]) === true)
+					{
+						return $response->withHeader('Location', $outlink)->withStatus(301);
+					}
+
+					# invalid outlink -> no redirect, render the page normally
 					break;
 				case 'copy':
 					$refpageinfo 		= $navigation->getPageInfoForUrl($metadata['meta']['reference'], $urlinfo, $langattr);
@@ -447,10 +485,38 @@ class ControllerWebFrontend extends Controller
 				{
 					$multilang 			= new Multilang();
 					$multilangIndex 	= $multilang->getMultilangIndex();
-					$multilangData      = $multilang->getMultilangData($pageid, $multilangIndex);
-					$multilangRefs 		= [];					
+					$indexRebuilt 		= false;
 
-					unset($multilangData['parent']);
+					# the index is deleted on every page change, so recreate it lazily (same as in the api controllers)
+					if(!$multilangIndex)
+					{
+						$multilangIndex = $multilang->createFreshIndex($this->settings, $urlinfo);
+						$indexRebuilt 	= true;
+					}
+
+					$multilangData      = false;
+					if($multilangIndex)
+					{
+						$multilangData = $multilang->getMultilangData($pageid, $multilangIndex);
+					}
+
+					# the index can be outdated, so rebuild it once and retry if the page is missing
+					if(!$multilangData && $multilangIndex && !$indexRebuilt)
+					{
+						$multilangIndex = $multilang->createFreshIndex($this->settings, $urlinfo);
+
+						if($multilangIndex)
+						{
+							$multilangData = $multilang->getMultilangData($pageid, $multilangIndex);
+						}
+					}
+
+					$multilangRefs 		= [];
+
+					if($multilangData && is_array($multilangData))
+					{
+						unset($multilangData['parent']);
+					}
  
 					foreach($projects as $project)
 					{
@@ -618,6 +684,17 @@ class ControllerWebFrontend extends Controller
 	{
 		$langnavi = new Navigation();
 		$langnavi->setProject($this->settings, $url);
+		$storage = new StorageWrapper($this->settings['storage']);
+
+		# homepages are not part of the navigation, so check the published file directly on disk
+		$home = $langnavi->getProject() ? '/' . $langnavi->getProject() : '/';
+		if(trim($url, '/') === trim($home, '/'))
+		{
+			$homeItem = $langnavi->getHomepageItem($urlinfo['baseurl']);
+
+			return $storage->checkFile('contentFolder', '', $homeItem->pathWithoutType . '.md');
+		}
+
 		$pageinfo = $langnavi->getPageInfoForUrl($url, $urlinfo, $langattr);
 		if(!$pageinfo OR !isset($pageinfo['path']))
 		{
@@ -628,16 +705,13 @@ class ControllerWebFrontend extends Controller
 
     	if (pathinfo($path, PATHINFO_EXTENSION))
     	{
-	        if (pathinfo($path, PATHINFO_EXTENSION) === 'md')
-	        {
-		        return true;
-        	}
+	        # the cached navigation path can be outdated (draft or published state), so check the published file on disk
+	        $pathWithoutExtension = substr($path, 0, -(strlen(pathinfo($path, PATHINFO_EXTENSION)) + 1));
 
-        	return false;
+	        return $storage->checkFile('contentFolder', '', $pathWithoutExtension . '.md');
     	}
 
-	    $indexFile = $path . '/index.md';	    
-		$storage = new StorageWrapper($this->settings['storage']);
+	    $indexFile = $path . '/index.md';
 	    if ($storage->checkFile('contentFolder', '', $indexFile))
 	    {
 	        return true;

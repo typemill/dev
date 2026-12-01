@@ -601,7 +601,8 @@ class Navigation extends Folder
 			return [];
 		}
 
-		$extended = [];
+		# start with the first level so that pages on the base level are included (folders are merged with their subtree below)
+		$extended = $firstLevelExtended;
 
 		foreach($firstLevelExtended as $key => $item)
 		{
@@ -868,11 +869,11 @@ class Navigation extends Folder
 			{
 				$extended[$item->urlRelWoF]['noindex'] 	= $meta['meta']['noindex'];
 			}
-			if(isset($meta['meta']['allowedrole']) && $meta['meta']['allowedrole'] )
+			if(isset($meta['meta']['allowedrole']) && $meta['meta']['allowedrole'])
 			{
 				$extended[$item->urlRelWoF]['allowedrole'] 	= $meta['meta']['allowedrole'];
 			}
-			if(isset($meta['meta']['alloweduser']) && $meta['meta']['alloweduser'] )
+			if(isset($meta['meta']['alloweduser']) && $meta['meta']['alloweduser'])
 			{
 				$extended[$item->urlRelWoF]['alloweduser'] 	= $meta['meta']['alloweduser'];
 			}
@@ -1009,7 +1010,7 @@ class Navigation extends Folder
 		$item->chapter			= false;
 		$item->urlRel			= '/' . $slug;
 		$item->urlRelWoF		= '/' . $slug;
-		$item->urlAbs			= trim($baseUrl, '/') . '/' . $slug;
+		$item->urlAbs			= trim($baseUrl ?? '', '/') . '/' . $slug;
 		$item->active			= false;
 		$item->activeParent		= false;
 		$item->hide 			= false;
@@ -1152,23 +1153,41 @@ class Navigation extends Folder
 			return true;
 		}
 
-        # normalize allowed folders
+        # normalize allowed folders, keep multi segment entries like "de/news" intact (task 24)
         $folderlist = array_map(function($f)
         {
-            return trim(explode('/', trim($f, '/'))[0]);
+            return trim(trim($f), '/');
         }, explode(',', $folderaccess));
 
-        # get first segment of current url
-        $segments   = explode('/', trim($url, '/'));
-        $firstSegment = $segments[0] ?? '';
-
-        # check if first segment is explicitly allowed
-        if(in_array($firstSegment, $folderlist, true))
+        # check if the url is within one of the allowed folders (task 24)
+        $trimmedUrl = trim($url, '/');
+        foreach($folderlist as $folder)
         {
-            return true;
+            if($folder !== '' && ($trimmedUrl === $folder || strpos($trimmedUrl, $folder . '/') === 0))
+            {
+                return true;
+            }
         }
 
         return false;
+	}
+
+	# checks if a target folder for create and move operations is within the folderaccess scope of a user.
+	# the root folder is not allowed for restricted users, because pages created there would escape the assigned scope.
+	public function checkFolderAccessForDestination($folderUrl, $folderaccess)
+	{
+		if(!$folderaccess or $folderaccess == '')
+		{
+			return true;
+		}
+
+		# the root folder as destination is never allowed for restricted users
+		if(trim($folderUrl, '/') == '')
+		{
+			return false;
+		}
+
+		return $this->checkFolderAccess($folderUrl, $folderaccess);
 	}
 
 	public function getAllowedFolders($navigation, $folderaccess, $frontend = false)

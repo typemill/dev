@@ -348,9 +348,9 @@ fieldsetmail:
       label: 'SMTP Authentication'
       checkboxlabel: 'Authenticate via SMTP'
     mailusername:
-      type: email
+      type: text
       label: 'SMTP Username'
-      placeholder: 'your@email.com'
+      placeholder: 'your SMTP username'
       autocomplete: off
       maxlength: 100
     mailpassword:
@@ -365,7 +365,7 @@ fieldsetrecover:
     recoverhint:
       type: paragraph
       label: 'Notice'
-      description: 'Enable password recovery only if needed and ensure email settings are configured correctly. To improve security, configure a Fully Qualified Domain Name (FQDN) in the Developer settings. Without an FQDN, password reset links may be vulnerable to manipulation on certain server configurations.'
+      description: 'Enable password recovery only if needed and ensure email settings are configured correctly. Password recovery requires a Fully Qualified Domain Name (FQDN) in the Developer settings. Until an FQDN is configured, no recovery emails are sent (see the security log).'
     recoverpw:
       type: checkbox
       label: 'Recover password'
@@ -439,11 +439,15 @@ fieldsetdeveloper:
       label: "Trusted IPs for proxies (comma separated)"
       placeholder: "192.168.1.1, 203.0.113.0"
       description: "Restrict proxies to certain IP adresses."
+    proxyhint:
+      type: paragraph
+      label: "Proxy Notice"
+      description: "If Typemill runs under a subpath behind a proxy (e.g. /typemill), the proxy must send the X-Forwarded-Prefix header. Without it, the original base path is preserved. If the proxy serves Typemill at root, no extra header is needed."
     fqdn:
       type: text
       label: "FQDN (Fully Qualified Domain Name)"
       placeholder: "https://mywebsite.com"
-      description: "If your proxy does not work, add the base-url of your website here."
+      description: "Required for password recovery and recommended for proxy setups. Add the base-url of your website with scheme (e.g. https://mywebsite.com) and update it when the website moves to another domain."
     headersoff:
       type: checkbox
       label: "Disable Custom Headers"
@@ -489,15 +493,16 @@ fieldsetai:
     aiprivacy:
       type: paragraph
       label: "Notice"
-      description: "Connect Typemill to any OpenAI-compatible AI provider (OpenAI, Ollama, LM Studio, OpenRouter, ...) or to Anthropic (Claude). For local providers like Ollama no API key is needed. If you use a cloud provider, user inputs will be sent to that external service. Ensure compliance with your local data privacy regulations. Each user will be asked for confirmation before using AI features."
+      description: "Connect Typemill to an AI provider using the OpenAI Chat Completions API, OpenAI Responses API, or Anthropic Messages API. This includes providers such as OpenAI, Ollama, LM Studio, OpenRouter, and Anthropic. Local providers such as Ollama usually do not require an API key. When using a cloud provider, user inputs are sent to that external service. Ensure compliance with applicable data privacy regulations. Each user will be asked for confirmation before using AI features."
     ai_adapter:
       type: select
       label: "AI Adapter"
-      description: "Select 'OpenAI-compatible' for OpenAI, Ollama, LM Studio, OpenRouter, and most other providers. Select 'Anthropic' for Claude."
+      description: "Choose the API format required by your AI provider. If you are unsure, select 'OpenAI Chat Completions API' first. Ollama and LM Studio support both OpenAI options. Use 'Anthropic Messages API' for Claude and other Anthropic-compatible services."      
       options:
         none: 'None (disabled)'
-        openai: 'OpenAI-compatible (OpenAI, Ollama, LM Studio, OpenRouter ...)'
-        anthropic: 'Anthropic (Claude)'
+        openai: 'OpenAI Chat Completions API (recommended default)'
+        openai-responses: 'OpenAI Responses API'
+        anthropic: 'Anthropic Messages API (Claude-compatible)'
     ai_base_url:
       type: text
       label: "API Base URL"
@@ -508,7 +513,7 @@ fieldsetai:
       type: text
       label: "Model"
       placeholder: "llama3"
-      description: "The model name as expected by your provider. Examples: gpt-4.1, llama3, mistral, claude-sonnet-4."
+      description: "The model name as expected by your AI provider. Check your provider's documentation or model list for the correct name."
       maxlength: 100
     ai_api_key:
       type: password
@@ -531,7 +536,7 @@ fieldsetai:
     aitemperature:
       type: select
       label: 'Temperature (strict/creative)'
-      description: "Default: 0.7 (0.1 = very strict, 1.0 = very creative)"
+      description: "0.1 = very strict, 1.0 = very creative. Leave empty to let the provider decide (required for newer Anthropic models like Sonnet 5)."
       class: "w-half"
       options:
         '0.1': '0.1'
@@ -550,12 +555,17 @@ fieldsetai:
       description: "Default: 4000 (output tokens determine the length/cost of answers)"
       class: "w-half"
       options:
-        '2000': '2000 (Chat)'
-        '4000': '4000 (Docs)'
-        '6000': '6000 (Analysis)'
-        '8000': '8000 (Research)'
-        '10000': '10000 (High)'
-        '12000': '12000 (Max)'
+        '2000': '2000'
+        '4000': '4000'
+        '6000': '6000'
+        '8000': '8000'
+        '10000': '10000'
+        '12000': '12000'
+        '16000': '16000'
+        '20000': '20000'
+        '32000': '32000'
+        '64000': '64000'
+        '128000': '128000'
     aitimeout:
       type: select
       label: 'AI request timeout'

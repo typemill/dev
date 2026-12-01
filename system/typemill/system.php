@@ -233,7 +233,7 @@ $dispatcher->addSubscriber(new MediaExtension($settings['rootPath'], $urlinfo['b
 
 if(isset($settings['projects']) && $settings['projects'] == 'languages')
 {
-	# add multilanguage extension to update the index when pages are deleted, renamed, or moved.
+	# add multilanguage extension to update the index when pages are created, deleted, renamed, or moved.
 	$dispatcher->addSubscriber(new MultilangExtension($settings['storage']));
 }
 
@@ -438,7 +438,7 @@ $cspFromPlugins = $dispatcher->dispatch(new OnCspLoaded([]), 'onCspLoaded')->get
 
 # get additional csp headers from theme 
 $cspFromTheme = [];
-$themeSettings = $settingsModel->getObjectSettings('themes', $settings['theme']);
+$themeSettings = $settingsModel->getObjectSettings('themesFolder', $settings['theme']);
 if(isset($themeSettings['csp']) && is_array($themeSettings['csp']) && !empty($themeSettings['csp']) )
 {
 	$cspFromTheme = $themeSettings['csp'];

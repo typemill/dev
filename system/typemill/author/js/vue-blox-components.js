@@ -1683,6 +1683,13 @@ bloxeditor.component('image-component', {
 		},
 		addFromMedialibFunction(value)
 		{
+			if(typeof value !== 'string')
+			{
+				let message = "Unsupported file type. Please select an image file (jpg, jpeg, png, gif, webp, svg).";
+				eventBus.$emit('publishermessage', message);
+				return;
+			}
+
 			this.imgfile 		= value;
 			this.imgpreview 	= data.urlinfo.baseurl + '/' + value;
 			this.showmedialib 	= false;
@@ -1697,6 +1704,10 @@ bloxeditor.component('image-component', {
 		},
 		hasSwitchPath()
 		{
+			if (typeof this.imgfile !== 'string')
+			{
+				return false;
+			}
 			if (this.imgfile.startsWith('media/live') || this.imgfile.startsWith('media/original'))
 			{
 				return true;
@@ -2068,7 +2079,7 @@ bloxeditor.component('file-component', {
 						<label class="w-1/5 py-2" for="filetitle">{{ $filters.translate('Title') }}: </label>
 						<input class="w-4/5 p-2 bg-stone-200 text-stone-900" name="filetitle" type="text" placeholder="Add a title for the download-link" v-model="filetitle" @input="createmarkdown" max="64" />
 					</div>
-					<div class="flex mb-2">
+					<div class="flex mb-2" v-if="canupdate">
 						<label class="w-1/5 py-2" for="filerestriction">Access for: </label>
 						<select class="w-4/5 p-2 bg-stone-200 text-stone-900" name="filerestriction" v-model="selectedrole" @change="updaterestriction">
 							<option disabled value="">{{ $filters.translate('Please select') }}</option>
@@ -2089,6 +2100,7 @@ bloxeditor.component('file-component', {
 			fileid: '',
 			userroles: ['all'],
 			selectedrole: '',
+			canupdate: true,
 			savefile: false,
 		}
 	},
@@ -2138,6 +2150,13 @@ bloxeditor.component('file-component', {
 	methods: {
 		addFromMedialibFunction(file)
 		{
+			if(!file || !file.info || !file.info.extension)
+			{
+				let message = "Unsupported file type. Please select a valid file.";
+				eventBus.$emit('publishermessage', message);
+				return;
+			}
+
 			this.showmedialib 	= false;
 			this.savefile 		= false;
 			this.fileurl 		= file.url;
@@ -2222,6 +2241,7 @@ bloxeditor.component('file-component', {
 				myself.userroles 		= ['all'];
 				myself.userroles 		= myself.userroles.concat(response.data.userroles);
 				myself.selectedrole		= response.data.restriction;
+				myself.canupdate 		= response.data.canupdate;
 			})
 			.catch(function (error)
 			{
@@ -2240,7 +2260,17 @@ bloxeditor.component('file-component', {
 				'role': 		this.selectedrole,
 			})
 			.then(function (response) {})
-			.catch(function (error){ alert("reponse error")});
+			.catch(function (error)
+			{
+				if(error.response)
+				{
+					let message = handleErrorMessage(error);
+					if(message)
+					{
+						eventBus.$emit('publishermessage', message);
+					}
+				}
+			});
 		},
 		onFileChange( e )
 		{
@@ -2537,7 +2567,7 @@ bloxeditor.component('video-component', {
 		            return;
 		        }
 		    } 
-		    else if (this.allowedExtensions.includes(file.info.extension.toLowerCase()))
+		    else if (file.info && file.info.extension && this.allowedExtensions.includes(file.info.extension.toLowerCase()))
 		    {
 		        this.filetitle    = file.name;
 		        this.fileextension = file.info.extension.toLowerCase();
@@ -2851,7 +2881,7 @@ bloxeditor.component('audio-component', {
 		    this.savefile      = false;
 		    this.filemeta      = true;
 
-			if (this.allowedExtensions.includes(file.info.extension.toLowerCase()))
+			if (file.info && file.info.extension && this.allowedExtensions.includes(file.info.extension.toLowerCase()))
 		    {
 		        this.filetitle    = file.name;
 		        this.fileextension = file.info.extension.toLowerCase();
